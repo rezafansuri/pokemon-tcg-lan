@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pokémon TCG Indonesia - Playmat LAN</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
+    body { margin: 0; background: #090d16; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Navbar */
+    .navbar { display: flex; background: #111827; padding: 6px 10px; gap: 6px; align-items: center; border-bottom: 2px solid #eab308; flex-wrap: wrap; }
+    .navbar button { background: #1f2937; color: #f8fafc; padding: 6px 10px; border-radius: 6px; border: 1px solid #374151; cursor: pointer; font-weight: 600; font-size: 12px; }
+    .navbar button.active { background: #eab308; color: #0f172a; border-color: #eab308; }
+    .timer-pill { margin-left: auto; background: #dc2626; color: #fff; font-weight: bold; padding: 4px 10px; border-radius: 20px; font-size: 12px; display: none; }
+
+    .view { display: none; flex: 1; overflow: hidden; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Lobby & Settings */
+    #lobby-view, #settings-view { align-items: center; justify-content: center; gap: 12px; padding: 20px; background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%); }
+    .card-panel { background: rgba(15, 23, 42, 0.9); border: 1px solid #334155; padding: 20px; border-radius: 14px; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    input, select { padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; width: 100%; font-size: 13px; }
+    .btn-primary { background: linear-gradient(135deg, #facc15, #eab308); color: #0f172a; font-weight: bold; padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; }
+
+    /* DECK BUILDER SIMPLE & VISUAL CAROUSEL */
+    #builder-view { flex-direction: column; padding: 8px; gap: 8px; background: #0b1120; }
+    .deck-visual-strip { background: #111827; border: 1px solid #334155; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .deck-header-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .deck-carousel { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px; min-height: 125px; align-items: center; scroll-behavior: smooth; }
+    .deck-carousel::-webkit-scrollbar { height: 6px; }
+    .deck-carousel::-webkit-scrollbar-thumb { background: #eab308; border-radius: 4px; }
+    .deck-card-thumb { position: relative; flex-shrink: 0; width: 78px; border-radius: 6px; overflow: hidden; border: 2px solid #eab308; background: #1e293b; }
+    .deck-card-thumb img { width: 100%; display: block; }
+    .deck-thumb-controls { position: absolute; bottom: 0; inset-x: 0; background: rgba(0,0,0,0.85); display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; font-size: 11px; font-weight: bold; }
+    .deck-thumb-controls button { background: #334155; color: #fff; border: none; border-radius: 3px; width: 18px; height: 18px; cursor: pointer; font-weight: bold; padding: 0; }
+
+    .catalog-section { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #111827; border-radius: 10px; padding: 8px; border: 1px solid #1f2937; }
+    .filter-bar { display: flex; gap: 6px; margin-bottom: 8px; }
+    .filter-bar input, .filter-bar select { padding: 6px 8px; font-size: 12px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; overflow-y: auto; }
+    .catalog-item { position: relative; cursor: pointer; border-radius: 6px; overflow: hidden; border: 2px solid transparent; }
+    .catalog-item:hover { border-color: #facc15; }
+    .catalog-item img { width: 100%; display: block; aspect-ratio: 2.5/3.5; object-fit: cover; }
+    .count-badge { position: absolute; top: 3px; right: 3px; background: #eab308; color: #000; font-weight: bold; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+
+    /* PLAYMAT ARENA POKEMON TCG */
+    #board-view {
+      justify-content: space-between;
+      padding: 6px;
+      gap: 4px;
+      /* Desain Playmat Meja Turnamen Resmi */
+      background-color: #0d2b45;
+      background-image:
+        radial-gradient(circle at 50% 50%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.06) 18%, transparent 18.5%),
+        radial-gradient(circle at 50% 50%, transparent 23%, rgba(234, 179, 8, 0.25) 23.5%, rgba(234, 179, 8, 0.25) 24.5%, transparent 25%),
+        linear-gradient(180deg, rgba(185, 28, 28, 0.28) 0%, rgba(15, 23, 42, 0.4) 49.5%, rgba(234, 179, 8, 0.5) 50%, rgba(15, 23, 42, 0.4) 50.5%, rgba(29, 78, 216, 0.32) 100%);
+    }
+
+    .playmat-zone-header { display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(234, 179, 8, 0.4); padding: 4px 10px; border-radius: 8px; font-size: 11px; }
+    
+    .playmat-center {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 64px 1fr 64px;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+    }
+
+    .side-mat-col { display: flex; flex-direction: column; justify-content: space-between; height: 100%; align-items: center; gap: 6px; }
+    .mat-slot-box {
+      width: 58px; height: 76px;
+      border: 1.5px dashed rgba(250, 204, 21, 0.45);
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 10px; text-align: center; color: #cbd5e1;
+    }
+
+    .center-battle-col { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; gap: 4px; }
+    .active-spot {
+      width: 96px; min-height: 128px;
+      border: 2px dashed rgba(250, 204, 21, 0.6);
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .active-card-box { position: relative; width: 92px; text-align: center; }
+    .active-card-box img { width: 100%; border-radius: 7px; border: 2px solid #facc15; box-shadow: 0 0 12px rgba(250,204,21,0.5); }
+    .hp-tag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); background: #dc2626; color: #fff; font-weight: bold; font-size: 10px; padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
+    .energy-tag { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.85); color: #facc15; font-size: 10px; padding: 1px 5px; border-radius: 6px; white-space: nowrap; }
+
+    .bench-row { display: flex; gap: 6px; justify-content: center; align-items: center; }
+    .bench-slot { width: 48px; height: 66px; border: 1px dashed rgba(148, 163, 184, 0.5); border-radius: 5px; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .bench-slot img { width: 100%; height: 100%; object-fit: cover; }
+
+    .log-strip { width: 100%; max-height: 40px; overflow-y: auto; background: rgba(0,0,0,0.7); padding: 3px 8px; border-radius: 6px; font-size: 10px; color: #e2e8f0; border: 1px solid #334155; }
+    .action-bar { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+    .action-bar button { padding: 5px 9px; font-size: 11px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; background: #eab308; color: #0f172a; }
+
+    .hand-strip { display: flex; gap: 6px; overflow-x: auto; padding: 5px; background: rgba(2, 6, 23, 0.92); border-top: 1px solid #334155; min-height: 118px; align-items: center; }
+    .hand-card { position: relative; flex-shrink: 0; width: 78px; cursor: pointer; transition: transform 0.15s; }
+    .hand-card:hover { transform: translateY(-6px); }
+    .hand-card img { width: 100%; border-radius: 6px; display: block; }
+
+    /* POPUP PERINGATAN KESALAHAN LANGKAH */
+    #warn-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 120; align-items: center; justify-content: center; padding: 20px; }
+    .warn-box { background: #1e293b; border: 2px solid #ef4444; border-radius: 12px; padding: 18px; max-width: 340px; width: 100%; text-align: center; box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4); animation: shake 0.25s; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+    /* BANNER NOTIFIKASI GILIRAN PEMAIN */
+    #turn-banner {
+      display: none; position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%);
+      background: linear-gradient(135deg, #eab308, #ca8a04); color: #0f172a;
+      padding: 16px 28px; border-radius: 14px; font-weight: 900; font-size: 20px;
+      z-index: 110; box-shadow: 0 0 35px rgba(234, 179, 8, 0.85); border: 3px solid #fff;
+      text-align: center; pointer-events: none;
+    }
+
+    /* ZOOM KARTU */
+    #zoom-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; align-items: center; justify-content: center; flex-direction: column; gap: 10px; }
+    #zoom-modal img { max-height: 75vh; border-radius: 12px; }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <strong style="color:#eab308">⚡ Pokémon TCG</strong>
+    <button id="tab-lobby" class="active" onclick="switchTab('lobby')">Lobby</button>
+    <button id="tab-builder" onclick="switchTab('builder')">Susun Deck</button>
+    <button id="tab-board" onclick="switchTab('board')">Arena Playmat</button>
+    <button id="tab-settings" onclick="switchTab('settings')">⚙️ Setting</button>
+    <div class="timer-pill" id="turn-timer-pill">⏱️ 60s</div>
+  </div>
+
+  <!-- TAB 1: LOBBY -->
+  <div id="lobby-view" class="view active">
+    <div class="card-panel">
+      <h3 style="margin:0; text-align:center; color:#facc15;">Masuk Pertandingan LAN</h3>
+      <label style="font-size:12px;">IP Server Windows</label>
+      <input id="server-ip" placeholder="Contoh: 192.168.1.10" />
+      <label style="font-size:12px;">Nama Pelatih</label>
+      <input id="player-name" placeholder="Nama Anda" value="REZA" />
+      <label style="font-size:12px;">Pilih Deck (60 Kartu)</label>
+      <select id="deck-selector"></select>
+      <button class="btn-primary" onclick="joinMatch()">⚔️ Mulai Bertanding</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: DECK BUILDER VISUAL SIMPLE -->
+  <div id="builder-view" class="view">
+    <!-- Panel Atas: Susunan Deck Visual (Bisa digeser-geser) -->
+    <div class="deck-visual-strip">
+      <div class="deck-header-row">
+        <strong id="deck-counter" style="color:#facc15; font-size:13px;">Deck Saya: 0 / 60</strong>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <input id="custom-deck-name" placeholder="Nama Deck..." style="width:130px; padding:5px 8px; font-size:12px;" />
+          <button class="btn-primary" style="padding:5px 10px; font-size:11px;" onclick="saveCurrentDeck()">💾 Simpan</button>
+          <button onclick="autoFillDeck()" style="padding:5px 8px; font-size:11px; background:#38bdf8; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">⚡ Auto</button>
+          <button onclick="currentDeck=[]; renderDeckCarousel(); renderCatalog();" style="padding:5px 8px; font-size:11px; background:#ef4444; color:#fff; border:none; border-radius:6px; cursor:pointer;">Reset</button>
+        </div>
+      </div>
+      <!-- Geser kartu secara horizontal -->
+      <div class="deck-carousel" id="deck-carousel">
+        <span style="font-size:12px; color:#94a3b8;">Klik gambar kartu di bawah untuk menambah ke deck. Geser ke samping untuk melihat susunan kartu Anda.</span>
+      </div>
+    </div>
+
+    <!-- Panel Bawah: Katalog Semua Kartu -->
+    <div class="catalog-section">
+      <div class="filter-bar">
+        <input id="search-name" placeholder="Cari nama..." oninput="renderCatalog()" style="flex:2;" />
+        <select id="filter-supertype" onchange="renderCatalog()" style="flex:1;">
+          <option value="">Semua Jenis</option>
+          <option value="Pokémon">Pokémon</option>
+          <option value="Trainer">Trainer</option>
+          <option value="Energi">Energi</option>
+        </select>
+        <select id="filter-type" onchange="renderCatalog()" style="flex:1;">
+          <option value="">Semua Tipe</option>
+          <option value="Api">Api</option>
+          <option value="Air">Air</option>
+          <option value="Daun">Daun</option>
+          <option value="Listrik">Listrik</option>
+          <option value="Psychic">Psychic</option>
+          <option value="Petarung">Petarung</option>
+          <option value="Kegelapan">Kegelapan</option>
+          <option value="Logam">Logam</option>
+        </select>
+      </div>
+      <div class="card-grid" id="catalog-grid"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: PLAYMAT ARENA -->
+  <div id="board-view" class="view">
+    <div class="playmat-zone-header" id="opp-bar">Menunggu lawan bergabung...</div>
+
+    <div class="playmat-center">
+      <!-- Kolom Kiri Playmat: Kartu Point (Prize Cards) -->
+      <div class="side-mat-col">
+        <div class="mat-slot-box" id="opp-prize-box">Point Lawan<br><strong>6</strong></div>
+        <div class="mat-slot-box" id="my-prize-box" style="border-color:#38bdf8;">Point Saya<br><strong>6</strong></div>
+      </div>
+
+      <!-- Kolom Tengah Playmat: Cadangan Lawan, Aktif Lawan, Log, Aktif Saya, Cadangan Saya -->
+      <div class="center-battle-col">
+        <div class="bench-row" id="opp-bench"></div>
+        <div class="active-spot" id="opp-active"><span style="font-size:10px; opacity:0.6;">Aktif Lawan</span></div>
+        <div class="log-strip" id="battle-log"></div>
+        <div class="action-bar" id="action-bar"></div>
+        <div class="active-spot" id="my-active"><span style="font-size:10px; color:#facc15;">Aktif Saya</span></div>
+        <div class="bench-row" id="my-bench"></div>
+      </div>
+
+      <!-- Kolom Kanan Playmat: Deck & Trash -->
+      <div class="side-mat-col">
+        <div class="mat-slot-box" id="opp-deck-box">Deck Lawan<br><strong>47</strong></div>
+        <div class="mat-slot-box" id="my-deck-box" style="border-color:#22c55e;">Deck Saya<br><strong>47</strong></div>
+      </div>
+    </div>
+
+    <div class="hand-strip" id="my-hand"></div>
+  </div>
+
+  <!-- TAB 4: SETTING WAKTU GILIRAN -->
+  <div id="settings-view" class="view">
+    <div class="card-panel">
+      <h3 style="margin:0; color:#facc15;">⚙️ Pengaturan Pertandingan</h3>
+      <label style="font-size:12px;">Batas Waktu Per Giliran Pemain</label>
+      <select id="setting-turn-time">
+        <option value="30">30 Detik (Blitz / Cepat)</option>
+        <option value="60" selected>60 Detik (Standar Turnamen)</option>
+        <option value="90">90 Detik (Santai)</option>
+        <option value="120">120 Detik (2 Menit)</option>
+        <option value="0">Tanpa Batas Waktu</option>
+      </select>
+      <button class="btn-primary" onclick="saveSettings()">Terapkan Pengaturan</button>
+    </div>
+  </div>
+
+  <!-- POPUP PERINGATAN KESALAHAN LANGKAH -->
+  <div id="warn-modal" onclick="this.style.display='none'">
+    <div class="warn-box" onclick="event.stopPropagation()">
+      <div style="font-size:28px; margin-bottom:6px;">⚠️</div>
+      <strong style="color:#f87171; font-size:15px;">Langkah Tidak Valid!</strong>
+      <p id="warn-text" style="font-size:13px; color:#e2e8f0; margin:10px 0 16px;"></p>
+      <button class="btn-primary" style="width:100%;" onclick="document.getElementById('warn-modal').style.display='none'">Mengerti</button>
+    </div>
+  </div>
+
+  <!-- BANNER NOTIFIKASI GILIRAN -->
+  <div id="turn-banner"></div>
+
+  <!-- MODAL ZOOM KARTU -->
+  <div id="zoom-modal" onclick="this.style.display='none'">
+    <img id="zoom-img" src="" />
+    <div id="zoom-caption" style="font-size:13px; color:#facc15;"></div>
+  </div>
+
+  <script>
+    let ALL_CARDS = [];
+    let currentDeck = [];
+    let savedDecks = JSON.parse(localStorage.getItem('ptcg_decks') || '{}');
+    let savedTurnTime = parseInt(localStorage.getItem('ptcg_turn_time') || '60', 10);
+    let ws = null;
+    let bannerTimeout = null;
+
+    document.getElementById('setting-turn-time').value = savedTurnTime;
+    if (location.hostname) document.getElementById('server-ip').value = location.hostname;
+
+    fetch('cards.json')
+      .then(r => r.json())
+      .then(data => {
+        ALL_CARDS = data;
+        if (Object.keys(savedDecks).length === 0) {
+          autoFillDeck();
+          savedDecks['Starter Set Otomatis'] = [...currentDeck];
+          localStorage.setItem('ptcg_decks', JSON.stringify(savedDecks));
+        } else {
+          currentDeck = [...savedDecks[Object.keys(savedDecks)[0]]];
+        }
+        refreshDeckSelector();
+        renderCatalog();
+        renderDeckCarousel();
+      });
+
+    function switchTab(tab) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.navbar button').forEach(b => b.classList.remove('active'));
+      document.getElementById(`${tab}-view`).classList.add('active');
+      document.getElementById(`tab-${tab}`).classList.add('active');
+    }
+
+    function showWarning(msg) {
+      document.getElementById('warn-text').innerText = msg;
+      document.getElementById('warn-modal').style.display = 'flex';
+    }
+
+    function showTurnBanner(playerName, turnNumber) {
+      const el = document.getElementById('turn-banner');
+      el.innerHTML = `<div style="font-size:12px; opacity:0.85;">GILIRAN KE-${turnNumber}</div>⚔️ GILIRAN ${playerName.toUpperCase()}!`;
+      el.style.display = 'block';
+      clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => { el.style.display = 'none'; }, 2400);
+    }
+
+    function zoomCard(imgSrc, caption) {
+      document.getElementById('zoom-img').src = imgSrc;
+      document.getElementById('zoom-caption').innerText = caption;
+      document.getElementById('zoom-modal').style.display = 'flex';
+    }
+
+    function saveSettings() {
+      savedTurnTime = parseInt(document.getElementById('setting-turn-time').value, 10);
+      localStorage.setItem('ptcg_turn_time', savedTurnTime);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'SET_SETTINGS', turnDuration: savedTurnTime }));
+      }
+      alert(`Pengaturan waktu giliran disimpan: ${savedTurnTime === 0 ? 'Tanpa Batas' : savedTurnTime + ' detik'}.`);
+    }
+
+    // --- DECK BUILDER VISUAL CAROUSEL ---
+    function renderCatalog() {
+      const q = document.getElementById('search-name').value.toLowerCase();
+      const st = document.getElementById('filter-supertype').value;
+      const tp = document.getElementById('filter-type').value;
+
+      const filtered = ALL_CARDS.filter(c => {
+        if (q && !c.name.toLowerCase().includes(q)) return false;
+        if (st && c.supertype !== st) return false;
+        if (tp && c.type !== tp && c.energyType !== tp) return false;
+        return true;
+      }).slice(0, 120);
+
+      document.getElementById('catalog-grid').innerHTML = filtered.map(c => {
+        const count = currentDeck.filter(id => id === c.id).length;
+        return `
+          <div class="catalog-item" onclick="addCardToDeck('${c.id}')" oncontextmenu="event.preventDefault(); zoomCard('${c.image}', '${c.name}')">
+            ${count > 0 ? `<div class="count-badge">${count}</div>` : ''}
+            <img src="${c.image}" loading="lazy" alt="${c.name}" />
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addCardToDeck(cardId) {
+      if (currentDeck.length >= 60) return showWarning('Deck sudah penuh (60 kartu). Kurangi kartu terlebih dahulu jika ingin mengganti.');
+      const card = ALL_CARDS.find(c => c.id === cardId);
+      const isBasicEnergy = card.supertype === 'Energi' && card.subtype === 'Basic';
+      const sameNameCount = currentDeck.filter(id => ALL_CARDS.find(x => x.id === id)?.name === card.name).length;
+
+      if (!isBasicEnergy && sameNameCount >= 4) {
+        return showWarning(`Aturan Resmi: Maksimal 4 lembar untuk kartu "${card.name}".`);
+      }
+      if (card.isAceSpec && currentDeck.some(id => ALL_CARDS.find(x => x.id === id)?.isAceSpec)) {
+        return showWarning('Aturan Resmi: Maksimal hanya boleh 1 kartu ACE SPEC dalam 1 deck.');
+      }
+
+      currentDeck.push(cardId);
+      renderDeckCarousel();
+      renderCatalog();
+    }
+
+    function removeCardFromDeck(cardId) {
+      const idx = currentDeck.indexOf(cardId);
+      if (idx > -1) currentDeck.splice(idx, 1);
+      renderDeckCarousel();
+      renderCatalog();
+    }
+
+    function renderDeckCarousel() {
+      document.getElementById('deck-counter').innerText = `Deck Saya: ${currentDeck.length} / 60`;
+      const container = document.getElementById('deck-carousel');
+      if (currentDeck.length === 0) {
+        container.innerHTML = '<span style="font-size:12px; color:#94a3b8;">Deck masih kosong. Klik gambar kartu di bawah untuk menyusun deck Anda.</span>';
+        return;
+      }
+
+      const grouped = {};
+      currentDeck.forEach(id => grouped[id] = (grouped[id] || 0) + 1);
+
+      container.innerHTML = Object.entries(grouped).map(([id, qty]) => {
+        const c = ALL_CARDS.find(x => x.id === id);
+        return `
+          <div class="deck-card-thumb">
+            <img src="${c.image}" onclick="zoomCard('${c.image}', '${c.name} (${qty}x)')" />
+            <div class="deck-thumb-controls">
+              <button onclick="removeCardFromDeck('${id}')" style="background:#ef4444;">-</button>
+              <span>${qty}x</span>
+              <button onclick="addCardToDeck('${id}')" style="background:#22c55e;">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function autoFillDeck() {
+      currentDeck = [];
+      const basics = ALL_CARDS.filter(c => c.supertype === 'Pokémon' && c.subtype === 'Basic').slice(0, 5);
+      const trainers = ALL_CARDS.filter(c => c.supertype === 'Trainer').slice(0, 6);
+      const energies = ALL_CARDS.filter(c => c.supertype === 'Energi' && c.subtype === 'Basic');
+
+      basics.forEach(b => { for (let i = 0; i < 4; i++) currentDeck.push(b.id); });
+      trainers.forEach(t => { for (let i = 0; i < 4; i++) currentDeck.push(t.id); });
+      while (currentDeck.length < 60 && energies.length > 0) {
+        currentDeck.push(energies[currentDeck.length % energies.length].id);
+      }
+      renderDeckCarousel();
+      renderCatalog();
+    }
+
+    function saveCurrentDeck() {
+      if (currentDeck.length !== 60) return showWarning(`Deck harus berjumlah tepat 60 kartu sebelum disimpan (saat ini baru ${currentDeck.length} kartu).`);
+      const name = document.getElementById('custom-deck-name').value.trim() || `Deck Kustom ${Object.keys(savedDecks).length + 1}`;
+      savedDecks[name] = [...currentDeck];
+      localStorage.setItem('ptcg_decks', JSON.stringify(savedDecks));
+      refreshDeckSelector();
+      alert(`Deck "${name}" berhasil disimpan!`);
+    }
+
+    function refreshDeckSelector() {
+      const sel = document.getElementById('deck-selector');
+      sel.innerHTML = Object.keys(savedDecks).map(name => `<option value="${name}">${name} (60 Kartu)</option>`).join('');
+    }
+
+    // --- MULTIPLAYER LAN ---
+    function joinMatch() {
+      const ip = document.getElementById('server-ip').value.trim() || 'localhost';
+      const name = document.getElementById('player-name').value.trim() || 'Pelatih';
+      const selectedDeckName = document.getElementById('deck-selector').value;
+      const deckIds = savedDecks[selectedDeckName] || currentDeck;
+
+      ws = new WebSocket(`ws://${ip}:8080`);
+      ws.onopen = () => {
+        switchTab('board');
+        ws.send(JSON.stringify({ type: 'JOIN', name, deckIds, turnDuration: savedTurnTime }));
+      };
+      ws.onmessage = e => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === 'STATE') renderArena(msg.data);
+        if (msg.type === 'WARN') showWarning(msg.message);
+        if (msg.type === 'TURN_BANNER') showTurnBanner(msg.playerName, msg.turnNumber);
+      };
+      ws.onerror = () => showWarning('Gagal terhubung ke IP Server Windows. Pastikan satu Wi-Fi & port 8080 terbuka.');
+    }
+
+    function sendCmd(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+    }
+
+    function renderArena(state) {
+      const isMyTurn = state.phase === 'PLAYING' && state.activePlayer === state.myIndex;
+      document.getElementById('battle-log').innerHTML = state.log.map(l => `<div>• ${l}</div>`).join('');
+
+      // Timer Pill
+      const timerEl = document.getElementById('turn-timer-pill');
+      if (state.phase === 'PLAYING' && state.turnDuration > 0) {
+        timerEl.style.display = 'inline-block';
+        timerEl.innerText = `⏱️ ${state.timeLeft}s`;
+        timerEl.style.background = state.timeLeft <= 10 ? '#dc2626' : '#1e293b';
+      } else {
+        timerEl.style.display = 'none';
+      }
+
+      if (state.opponent) {
+        document.getElementById('opp-bar').innerHTML = `
+          <span><strong>Lawan: ${state.opponent.name}</strong> (${!isMyTurn && state.phase === 'PLAYING' ? '🟢 Sedang Bermain' : '⏳ Menunggu'})</span>
+          <span>Kartu Tangan: ${state.opponent.handCount} | Trash: ${state.opponent.trashCount}</span>
+        `;
+        document.getElementById('opp-prize-box').innerHTML = `Point Lawan<br><strong>${state.opponent.prizeCount}</strong>`;
+        document.getElementById('opp-deck-box').innerHTML = `Deck Lawan<br><strong>${state.opponent.deckCount}</strong>`;
+
+        // Bench Lawan (5 slot playmat)
+        let oppBenchHtml = '';
+        for (let i = 0; i < 5; i++) {
+          const b = state.opponent.bench[i];
+          oppBenchHtml += b
+            ? `<div class="bench-slot" onclick="zoomCard('${b.image}', '${b.name} (HP ${b.currentHp}/${b.hp})')"><img src="${b.image}" /></div>`
+            : `<div class="bench-slot"></div>`;
+        }
+        document.getElementById('opp-bench').innerHTML = oppBenchHtml;
+
+        document.getElementById('opp-active').innerHTML = state.opponent.active ? `
+          <div class="active-card-box" onclick="zoomCard('${state.opponent.active.image}', '${state.opponent.active.name}')">
+            <div class="hp-tag">HP ${state.opponent.active.currentHp}/${state.opponent.active.hp}</div>
+            <img src="${state.opponent.active.image}" />
+            <div class="energy-tag">⚡x${state.opponent.active.energies.length}</div>
+          </div>
+        ` : '<span style="font-size:10px; opacity:0.6;">Aktif Lawan</span>';
+      }
+
+      document.getElementById('my-prize-box').innerHTML = `Point Saya<br><strong>${state.me.prizes.length}</strong>`;
+      document.getElementById('my-deck-box').innerHTML = `Deck Saya<br><strong>${state.me.deck.length}</strong>`;
+
+      document.getElementById('my-active').innerHTML = state.me.active ? `
+        <div class="active-card-box" onclick="zoomCard('${state.me.active.image}', '${state.me.active.name}')">
+          <div class="hp-tag">HP ${state.me.active.currentHp}/${state.me.active.hp}</div>
+          <img src="${state.me.active.image}" />
+          <div class="energy-tag">⚡x${state.me.active.energies.length} | Mundur: ${state.me.active.retreatCost}</div>
+        </div>
+      ` : '<span style="font-size:10px; color:#facc15; text-align:center;">Pilih Basic<br>ke Aktif</span>';
+
+      // Bench Saya (5 slot playmat)
+      let myBenchHtml = '';
+      for (let i = 0; i < 5; i++) {
+        const b = state.me.bench[i];
+        myBenchHtml += b
+          ? `<div class="bench-slot" onclick="zoomCard('${b.image}', '${b.name} (HP ${b.currentHp}/${b.hp})')"><img src="${b.image}" /></div>`
+          : `<div class="bench-slot"></div>`;
+      }
+      document.getElementById('my-bench').innerHTML = myBenchHtml;
+
+      let btns = '';
+      if (isMyTurn && state.me.active) {
+        state.me.active.attacks.forEach((atk, i) => {
+          btns += `<button onclick="sendCmd({type:'ATTACK', attackIndex:${i}})">⚔️ ${atk.name} (${atk.damage})</button>`;
+        });
+        btns += `<button style="background:#38bdf8;" onclick="sendCmd({type:'RETREAT'})">🔄 Mundur</button>`;
+        btns += `<button style="background:#ef4444; color:#fff;" onclick="sendCmd({type:'END_TURN'})">Selesai Giliran</button>`;
+      }
+      if (state.phase === 'GAMEOVER') btns += `<button onclick="sendCmd({type:'RESET'})">Main Ulang</button>`;
+      document.getElementById('action-bar').innerHTML = btns;
+
+      document.getElementById('my-hand').innerHTML = state.me.hand.map(c => `
+        <div class="hand-card" onclick="sendCmd({type:'PLAY_CARD', uid:'${c.uid}'})" oncontextmenu="event.preventDefault(); zoomCard('${c.image}', '${c.name}')">
+          <img src="${c.image}" />
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
