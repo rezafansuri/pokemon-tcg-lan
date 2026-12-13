@@ -1,0 +1,8 @@
+{
+  "appId": "id.web.pokemon.tcg",
+  "appName": "Pokemon TCG LAN",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}

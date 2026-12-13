@@ -17,11 +17,20 @@ const server = http.createServer((req, res) => {
   const filePath = path.join(__dirname, 'www', safeUrl === '/' ? 'index.html' : safeUrl);
   const ext = path.extname(filePath);
   const mime = {
-    '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-    '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg'
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.json': 'application/json',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.webp': 'image/webp'
   };
   fs.readFile(filePath, (err, content) => {
-    if (err) { res.writeHead(404); res.end('Not Found'); return; }
+    if (err) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
     res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream' });
     res.end(content);
   });
@@ -43,6 +52,14 @@ function broadcastEvent(type, payload) {
   });
 }
 
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 function validateAndBuildDeck(cardIds, ownerPrefix) {
   if (!Array.isArray(cardIds) || cardIds.length !== 60) {
     return { error: `Deck harus berjumlah tepat 60 kartu (saat ini: ${cardIds?.length || 0}).` };
@@ -54,16 +71,20 @@ function validateAndBuildDeck(cardIds, ownerPrefix) {
 
   for (let i = 0; i < cardIds.length; i++) {
     const base = CARD_DB.find(c => c.id === cardIds[i]);
-    if (!base) return { error: `ID Kartu tidak ditemukan: ${cardIds[i]}` };
+    if (!base) return { error: `ID Kartu tidak ditemukan: ${cardIds[i]}. Pastikan database kartu sudah sinkron.` };
 
     const isBasicEnergy = base.supertype === 'Energi' && base.subtype === 'Basic';
     if (!isBasicEnergy) {
       nameCounts[base.name] = (nameCounts[base.name] || 0) + 1;
-      if (nameCounts[base.name] > 4) return { error: `Kartu "${base.name}" melebihi batas maksimal 4 lembar.` };
+      if (nameCounts[base.name] > 4) {
+        return { error: `Aturan Resmi: Kartu "${base.name}" melebihi batas maksimal 4 lembar dalam 1 deck.` };
+      }
     }
     if (base.isAceSpec) {
       aceSpecCount++;
-      if (aceSpecCount > 1) return { error: 'Maksimal 1 kartu ACE SPEC per deck.' };
+      if (aceSpecCount > 1) {
+        return { error: 'Aturan Resmi: Maksimal hanya boleh 1 kartu ACE SPEC per deck.' };
+      }
     }
     if (base.supertype === 'Pokémon' && base.subtype === 'Basic') basicCount++;
 
@@ -76,13 +97,11 @@ function validateAndBuildDeck(cardIds, ownerPrefix) {
       turnPlayed: 0
     });
   }
-  if (basicCount === 0) return { error: 'Deck wajib memiliki minimal 1 Pokémon Basic.' };
-
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
+  if (basicCount === 0) {
+    return { error: 'Aturan Resmi: Deck wajib memiliki minimal 1 Pokémon Basic.' };
   }
-  return { deck };
+
+  return { deck: shuffleArray(deck) };
 }
 
 let gameState = {
@@ -97,7 +116,7 @@ let gameState = {
   players: [null, null]
 };
 
-// Timer Interval Server (1 detik)
+// Timer Interval Server (berjalan setiap 1 detik)
 setInterval(() => {
   if (gameState.phase === 'PLAYING' && gameState.turnDuration > 0) {
     gameState.timeLeft--;
@@ -113,14 +132,22 @@ setInterval(() => {
 function createPlayerState(name, validDeck) {
   let deck, hand, hasBasic = false;
   while (!hasBasic) {
-    deck = [...validDeck].sort(() => Math.random() - 0.5);
+    deck = shuffleArray([...validDeck]);
     hand = deck.splice(0, 7);
     hasBasic = hand.some(c => c.supertype === 'Pokémon' && c.subtype === 'Basic');
   }
   const prizes = deck.splice(0, 6);
   return {
-    name, deck, hand, prizes, active: null, bench: [], trash: [],
-    energyAttachedThisTurn: false, supporterUsedThisTurn: false, retreatedThisTurn: false
+    name,
+    deck,
+    hand,
+    prizes,
+    active: null,
+    bench: [],
+    trash: [],
+    energyAttachedThisTurn: false,
+    supporterUsedThisTurn: false,
+    retreatedThisTurn: false
   };
 }
 
@@ -143,8 +170,13 @@ function broadcastState() {
           log: gameState.log.slice(-8),
           me: gameState.players[idx],
           opponent: opp ? {
-            name: opp.name, deckCount: opp.deck.length, handCount: opp.hand.length,
-            prizeCount: opp.prizes.length, active: opp.active, bench: opp.bench, trashCount: opp.trash.length
+            name: opp.name,
+            deckCount: opp.deck.length,
+            handCount: opp.hand.length,
+            prizeCount: opp.prizes.length,
+            active: opp.active,
+            bench: opp.bench,
+            trashCount: opp.trash.length
           } : null
         }
       }));
@@ -152,7 +184,9 @@ function broadcastState() {
   });
 }
 
-function addLog(msg) { gameState.log.push(msg); }
+function addLog(msg) {
+  gameState.log.push(msg);
+}
 
 function switchTurn() {
   gameState.turnNumber++;
@@ -192,7 +226,8 @@ function checkKO(attackerIdx, defenderIdx) {
     addLog(`${attacker.name} mengambil ${prizeTake} Kartu Point!`);
 
     if (attacker.prizes.length === 0) {
-      gameState.phase = 'GAMEOVER'; gameState.winner = attacker.name;
+      gameState.phase = 'GAMEOVER';
+      gameState.winner = attacker.name;
       addLog(`🏆 ${attacker.name} MENANG (Semua Kartu Point terambil)!`);
       return;
     }
@@ -200,7 +235,8 @@ function checkKO(attackerIdx, defenderIdx) {
       defender.active = defender.bench.shift();
       addLog(`${defender.active.name} maju ke Arena Aktif.`);
     } else {
-      gameState.phase = 'GAMEOVER'; gameState.winner = attacker.name;
+      gameState.phase = 'GAMEOVER';
+      gameState.winner = attacker.name;
       addLog(`🏆 ${attacker.name} MENANG (Lawan kehabisan Pokémon)!`);
     }
   }
@@ -210,6 +246,7 @@ wss.on('connection', ws => {
   ws.on('message', raw => {
     const msg = JSON.parse(raw);
 
+    // Pengaturan waktu giliran
     if (msg.type === 'SET_SETTINGS') {
       const dur = parseInt(msg.turnDuration, 10);
       if (!isNaN(dur) && dur >= 0) {
@@ -221,6 +258,7 @@ wss.on('connection', ws => {
       return;
     }
 
+    // Pemain bergabung ke arena
     if (msg.type === 'JOIN') {
       const slot = gameState.players[0] === null ? 0 : (gameState.players[1] === null ? 1 : -1);
       if (slot === -1) return sendWarn(ws, 'Ruang pertandingan sudah penuh (maksimal 2 pemain).');
@@ -250,6 +288,7 @@ wss.on('connection', ws => {
     const me = gameState.players[idx];
     const opp = gameState.players[idx === 0 ? 1 : 0];
 
+    // Memainkan kartu dari tangan
     if (msg.type === 'PLAY_CARD') {
       const cardIdx = me.hand.findIndex(c => c.uid === msg.uid);
       if (cardIdx === -1) return;
@@ -297,7 +336,7 @@ wss.on('connection', ws => {
         me.bench.push(pkm);
         addLog(`${me.name} menaruh ${pkm.name} ke Cadangan.`);
       }
-      // 2. Evolusi Pokémon
+      // 2. Evolusi Pokémon (Stage 1 / Stage 2)
       else if (card.supertype === 'Pokémon' && (card.subtype === 'Stage 1' || card.subtype === 'Stage 2')) {
         const allField = [me.active, ...me.bench].filter(Boolean);
         const preEvo = allField.find(t => t.name === card.evolvesFrom);
@@ -315,7 +354,7 @@ wss.on('connection', ws => {
         else me.bench[me.bench.findIndex(b => b.uid === preEvo.uid)] = evo;
         addLog(`${me.name} mengevolusikan ${preEvo.name} menjadi ${evo.name}!`);
       }
-      // 3. Pasang Energi
+      // 3. Pasang Energi (1x per giliran)
       else if (card.supertype === 'Energi') {
         if (me.energyAttachedThisTurn) {
           return sendWarn(ws, 'Anda sudah memasang 1 Kartu Energi pada giliran ini! Maksimal 1 Energi per giliran.');
@@ -327,7 +366,7 @@ wss.on('connection', ws => {
         me.energyAttachedThisTurn = true;
         addLog(`${me.name} memasang ${card.name} ke ${me.active.name}.`);
       }
-      // 4. Kartu Trainer
+      // 4. Kartu Trainer (Bahasa Indonesia & Inggris)
       else if (card.supertype === 'Trainer') {
         if (card.subtype === 'Supporter') {
           if (gameState.turnNumber === 1) {
@@ -344,11 +383,40 @@ wss.on('connection', ws => {
           addLog(`${me.name} memasang Stadium: ${trn.name}.`);
         } else {
           me.trash.push(trn);
-          if (trn.name.includes('Potion') || trn.name.includes('Ramuan')) {
+          const tName = trn.name.toLowerCase();
+
+          if (tName.includes('potion') || tName.includes('ramuan')) {
             if (me.active) me.active.currentHp = Math.min(me.active.hp, me.active.currentHp + 30);
-          } else if (trn.name.includes('Switch') || trn.name.includes('Tukar')) {
-            if (me.bench.length > 0) { const old = me.active; me.active = me.bench.shift(); me.bench.push(old); }
+          } else if (tName.includes('switch') || tName.includes('tukar')) {
+            if (me.bench.length > 0) {
+              const old = me.active;
+              me.active = me.bench.shift();
+              me.bench.push(old);
+            }
+          } else if (tName.includes('penelitian profesor') || tName.includes('professor')) {
+            me.trash.push(...me.hand.splice(0));
+            for (let i = 0; i < 7 && me.deck.length > 0; i++) me.hand.push(me.deck.pop());
+          } else if (tName.includes('nemona')) {
+            for (let i = 0; i < 3 && me.deck.length > 0; i++) me.hand.push(me.deck.pop());
+          } else if (tName.includes('iono')) {
+            // Iono: Kocok tangan ke bawah deck, tarik kartu sejumlah sisa Kartu Point masing-masing
+            me.deck.unshift(...me.hand.splice(0));
+            const myDraw = me.prizes.length;
+            for (let i = 0; i < myDraw && me.deck.length > 0; i++) me.hand.push(me.deck.pop());
+
+            if (opp) {
+              opp.deck.unshift(...opp.hand.splice(0));
+              const oppDraw = opp.prizes.length;
+              for (let i = 0; i < oppDraw && opp.deck.length > 0; i++) opp.hand.push(opp.deck.pop());
+            }
+          } else if (tName.includes('perintah bos') || tName.includes("boss's orders")) {
+            if (opp && opp.bench.length > 0) {
+              const oldOppActive = opp.active;
+              opp.active = opp.bench.shift();
+              if (oldOppActive) opp.bench.push(oldOppActive);
+            }
           } else {
+            // Efek standar kartu Trainer penarik kartu (tarik 2 kartu)
             for (let i = 0; i < 2 && me.deck.length > 0; i++) me.hand.push(me.deck.pop());
           }
           addLog(`${me.name} memainkan Trainer: ${trn.name}.`);
@@ -357,6 +425,7 @@ wss.on('connection', ws => {
       broadcastState();
     }
 
+    // Mundur (Retreat)
     if (msg.type === 'RETREAT') {
       if (gameState.phase !== 'PLAYING' || gameState.activePlayer !== idx) {
         return sendWarn(ws, 'Bukan giliran Anda untuk memundurkan Pokémon.');
@@ -380,6 +449,7 @@ wss.on('connection', ws => {
       broadcastState();
     }
 
+    // Serangan Pokémon
     if (msg.type === 'ATTACK') {
       if (gameState.phase !== 'PLAYING' || gameState.activePlayer !== idx) {
         return sendWarn(ws, 'Bukan giliran Anda untuk menyerang!');
@@ -394,8 +464,14 @@ wss.on('connection', ws => {
       }
 
       let dmg = atk.damage;
-      if (opp.active.weakness === me.active.type) dmg *= 2;
-      if (opp.active.resistance === me.active.type) dmg = Math.max(0, dmg - 30);
+      if (opp.active.weakness === me.active.type) {
+        dmg *= 2;
+        addLog(`Kelemahan tipe! Kerusakan menjadi ${dmg}!`);
+      }
+      if (opp.active.resistance === me.active.type) {
+        dmg = Math.max(0, dmg - 30);
+        addLog(`Resistansi tipe! Kerusakan berkurang menjadi ${dmg}.`);
+      }
 
       opp.active.currentHp -= dmg;
       addLog(`${me.active.name} memakai ${atk.name} (${dmg} damage) ke ${opp.active.name}!`);
@@ -405,6 +481,7 @@ wss.on('connection', ws => {
       broadcastState();
     }
 
+    // Selesai Giliran Manual
     if (msg.type === 'END_TURN') {
       if (gameState.phase !== 'PLAYING' || gameState.activePlayer !== idx) {
         return sendWarn(ws, 'Bukan giliran Anda!');
@@ -413,11 +490,18 @@ wss.on('connection', ws => {
       broadcastState();
     }
 
+    // Reset Arena
     if (msg.type === 'RESET') {
       gameState = {
-        phase: 'WAITING', turnNumber: 1, activePlayer: 0,
-        turnDuration: gameState.turnDuration, timeLeft: gameState.turnDuration,
-        stadium: null, winner: null, log: ['Arena di-reset.'], players: [null, null]
+        phase: 'WAITING',
+        turnNumber: 1,
+        activePlayer: 0,
+        turnDuration: gameState.turnDuration,
+        timeLeft: gameState.turnDuration,
+        stadium: null,
+        winner: null,
+        log: ['Arena di-reset.'],
+        players: [null, null]
       };
       wss.clients.forEach(c => delete c.playerIndex);
       broadcastState();

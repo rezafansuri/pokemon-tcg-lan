@@ -3,6 +3,9 @@ title Update & Push Pokemon TCG LAN ke GitHub
 color 0E
 cd /d "%~dp0"
 
+git config --global user.name "rezafansuri"
+git config --global user.email "rezafansuri@users.noreply.github.com"
+
 echo ========================================================
 echo   UPDATE PROJECT & DATA KARTU - POKEMON TCG LAN
 echo ========================================================
